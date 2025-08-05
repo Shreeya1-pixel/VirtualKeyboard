@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FingerTrack Keyboard - Demo Version</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        #background {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+            background: linear-gradient(45deg, #667eea, #764ba2, #f093fb, #f5576c);
+            background-size: 400% 400%;
+            animation: gradientShift 10s ease infinite;
+        }
+
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        #overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 2;
+            background: rgba(0, 0, 0, 0.2);
+        }
+
+        #text-display {
+            position: fixed;
+            top: 50px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 20px;
+            padding: 20px 30px;
+            min-width: 400px;
+            max-width: 800px;
+            z-index: 10;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        #prediction-bar {
+            position: fixed;
+            top: 130px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 15px;
+            padding: 15px 25px;
+            min-width: 400px;
+            text-align: center;
+            z-index: 10;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .prediction-suggestion {
+            background: rgba(255, 255, 255, 0.15);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 10px;
+            padding: 8px 15px;
+            color: white;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s;
+            min-width: 80px;
+            text-align: center;
+        }
+
+        .prediction-suggestion:hover {
+            background: rgba(255, 255, 255, 0.25);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(255, 255, 255, 0.2);
+        }
+
+        .prediction-suggestion.highlighted {
+            background: rgba(102, 126, 234, 0.4);
+            border-color: rgba(102, 126, 234, 0.6);
+        }
+
+        body.light-mode #prediction-bar {
+            background: rgba(0, 0, 0, 0.1);
+            border-color: rgba(0, 0, 0, 0.2);
+        }
+
+        body.light-mode .prediction-suggestion {
+            background: rgba(0, 0, 0, 0.15);
+            border-color: rgba(0, 0, 0, 0.3);
+            color: #333;
+        }
+
+        body.light-mode .prediction-suggestion:hover {
+            background: rgba(0, 0, 0, 0.25);
+        }
+
+        body.light-mode .prediction-suggestion.highlighted {
+            background: rgba(102, 126, 234, 0.3);
+            border-color: rgba(102, 126, 234, 0.5);
+        }
+
+        #typed-text {
+            color: white;
+            font-size: 24px;
+            font-weight: 300;
+            text-align: center;
+            min-height: 30px;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        #keyboard-container {
+            position: fixed;
+            bottom: 50px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .keyboard-row {
+            display: flex;
+            gap: 6px;
+            justify-content: center;
+        }
+
+        .key {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 12px;
+            padding: 15px 20px;
+            min-width: 50px;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 18px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .key::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+            transition: left 0.5s;
+        }
+
+        .key:hover::before {
+            left: 100%;
+        }
+
+        .key:hover {
+            transform: translateY(-2px) scale(1.05);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+            border-color: rgba(255, 255, 255, 0.4);
+        }
+
+        .key.pressed {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(2px) scale(0.95);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        }
+
+        .key.highlighted {
+            background: rgba(255, 255, 255, 0.2);
+            border-color: rgba(255, 255, 255, 0.6);
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.3);
+        }
+
+        /* Key color coding */
+        .key.vowel {
+            border-color: rgba(255, 107, 107, 0.6);
+        }
+
+        .key.vowel:hover {
+            background: rgba(255, 107, 107, 0.2);
+            border-color: rgba(255, 107, 107, 0.8);
+        }
+
+        .key.consonant {
+            border-color: rgba(107, 142, 255, 0.6);
+        }
+
+        .key.consonant:hover {
+            background: rgba(107, 142, 255, 0.2);
+            border-color: rgba(107, 142, 255, 0.8);
+        }
+
+        .key.special {
+            border-color: rgba(255, 193, 7, 0.6);
+        }
+
+        .key.special:hover {
+            background: rgba(255, 193, 7, 0.2);
+            border-color: rgba(255, 193, 7, 0.8);
+        }
+
+        .key.space {
+            min-width: 200px;
+            border-color: rgba(255, 193, 7, 0.6);
+        }
+
+        .key.backspace {
+            min-width: 80px;
+            border-color: rgba(220, 53, 69, 0.6);
+        }
+
+        .key.enter {
+            min-width: 80px;
+            border-color: rgba(40, 167, 69, 0.6);
+        }
+
+        #mouse-cursor {
+            position: fixed;
+            width: 20px;
+            height: 20px;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.8) 0%, rgba(255, 255, 255, 0.2) 70%);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 100;
+            transition: all 0.1s ease;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.5);
+        }
+
+        #status {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 25px;
+            font-size: 14px;
+            z-index: 10;
+        }
+
+        #theme-toggle {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 12px 20px;
+            border-radius: 25px;
+            font-size: 14px;
+            cursor: pointer;
+            z-index: 10;
+            transition: all 0.3s;
+        }
+
+        #theme-toggle:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateY(-2px);
+        }
+
+        /* Light mode styles */
+        body.light-mode {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+        }
+
+        body.light-mode #background {
+            background: linear-gradient(45deg, #f5f7fa, #c3cfe2, #e0eafc, #667eea);
+        }
+
+        body.light-mode #overlay {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        body.light-mode #text-display {
+            background: rgba(0, 0, 0, 0.1);
+            border-color: rgba(0, 0, 0, 0.2);
+        }
+
+        body.light-mode #typed-text {
+            color: #333;
+            text-shadow: 0 2px 4px rgba(255, 255, 255, 0.5);
+        }
+
+        body.light-mode .key {
+            background: rgba(0, 0, 0, 0.1);
+            border-color: rgba(0, 0, 0, 0.2);
+            color: #333;
+        }
+
+        body.light-mode .key:hover {
+            background: rgba(0, 0, 0, 0.2);
+            border-color: rgba(0, 0, 0, 0.4);
+        }
+
+        body.light-mode .key.highlighted {
+            background: rgba(0, 0, 0, 0.2);
+            border-color: rgba(0, 0, 0, 0.6);
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.3);
+        }
+
+        body.light-mode #status {
+            background: rgba(255, 255, 255, 0.7);
+            color: #333;
+        }
+
+        body.light-mode #theme-toggle {
+            background: rgba(0, 0, 0, 0.1);
+            border-color: rgba(0, 0, 0, 0.2);
+            color: #333;
+        }
+
+        body.light-mode #theme-toggle:hover {
+            background: rgba(0, 0, 0, 0.2);
+        }
+
+        body.light-mode #demo-info {
+            background: rgba(255, 255, 255, 0.7);
+            color: #333;
+        }
+
+        /* Cursor trail */
+        .cursor-trail {
+            position: fixed;
+            width: 6px;
+            height: 6px;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.8) 0%, rgba(255, 255, 255, 0.2) 70%);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 99;
+            animation: fadeOut 1s ease-out forwards;
+        }
+
+        @keyframes fadeOut {
+            0% {
+                opacity: 1;
+                transform: scale(1);
+            }
+            100% {
+                opacity: 0;
+                transform: scale(0.5);
+            }
+        }
+
+        body.light-mode .cursor-trail {
+            background: radial-gradient(circle, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.2) 70%);
+        }
+
+        #demo-info {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 15px 20px;
+            border-radius: 15px;
+            font-size: 14px;
+            z-index: 10;
+            max-width: 300px;
+        }
+
+        #word-history {
+            position: fixed;
+            top: 50px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 15px;
+            padding: 15px;
+            width: 250px;
+            max-height: 400px;
+            overflow-y: auto;
+            z-index: 10;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        #word-history h3 {
+            color: white;
+            margin: 0 0 10px 0;
+            font-size: 16px;
+            text-align: center;
+        }
+
+        .word-item {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            padding: 8px 12px;
+            margin: 5px 0;
+            color: white;
+            font-size: 14px;
+            animation: fadeInUp 0.5s ease-out;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .word-item:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateX(5px);
+        }
+
+        .word-item.new-word {
+            animation: highlightWord 1s ease-out;
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes highlightWord {
+            0% {
+                background: rgba(255, 193, 7, 0.3);
+                transform: scale(1.05);
+            }
+            50% {
+                background: rgba(255, 193, 7, 0.5);
+                transform: scale(1.1);
+            }
+            100% {
+                background: rgba(255, 255, 255, 0.1);
+                transform: scale(1);
+            }
+        }
+
+        .clear-history {
+            background: rgba(220, 53, 69, 0.3);
+            border: 1px solid rgba(220, 53, 69, 0.5);
+            color: white;
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 12px;
+            cursor: pointer;
+            margin-top: 10px;
+            width: 100%;
+            transition: all 0.3s;
+        }
+
+        .clear-history:hover {
+            background: rgba(220, 53, 69, 0.5);
+        }
+
+        body.light-mode #word-history {
+            background: rgba(0, 0, 0, 0.1);
+            border-color: rgba(0, 0, 0, 0.2);
+        }
+
+        body.light-mode #word-history h3 {
+            color: #333;
+        }
+
+        body.light-mode .word-item {
+            background: rgba(0, 0, 0, 0.1);
+            color: #333;
+        }
+
+        body.light-mode .word-item:hover {
+            background: rgba(0, 0, 0, 0.2);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        @media (max-width: 768px) {
+            .key {
+                padding: 10px 15px;
+                min-width: 40px;
+                height: 50px;
+                font-size: 16px;
+            }
+
+            .key.space {
+                min-width: 150px;
+            }
+
+            #text-display {
+                min-width: 300px;
+                padding: 15px 20px;
+            }
+
+            #typed-text {
+                font-size: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="background"></div>
+    <div id="overlay"></div>
+    
+    <div id="demo-info">
+        <h3>🎹 Demo Mode</h3>
+        <p>Use your mouse to simulate finger tracking!</p>
+        <p>Click keys to type, hover to highlight.</p>
+    </div>
+
+    <div id="text-display">
+        <div id="typed-text">Start typing with your mouse...</div>
+    </div>
+
+    <div id="prediction-bar">
+        <div class="prediction-suggestion" onclick="selectPrediction(this)"></div>
+        <div class="prediction-suggestion" onclick="selectPrediction(this)"></div>
+        <div class="prediction-suggestion" onclick="selectPrediction(this)"></div>
+    </div>
+
+    <div id="word-history">
+        <h3>Word History</h3>
+        <div id="word-list"></div>
+        <button class="clear-history" onclick="clearWordHistory()">Clear History</button>
+    </div>
+
+    <div id="theme-toggle" onclick="toggleTheme()">🌙 Dark Mode</div>
+    
+    <div id="status">Demo Mode - Mouse Interaction</div>
+
+    <div id="mouse-cursor"></div>
+
+    <div id="keyboard-container">
+        <!-- Row 1: Numbers -->
+        <div class="keyboard-row">
+            <div class="key special" data-key="`">`</div>
+            <div class="key special" data-key="1">1</div>
+            <div class="key special" data-key="2">2</div>
+            <div class="key special" data-key="3">3</div>
+            <div class="key special" data-key="4">4</div>
+            <div class="key special" data-key="5">5</div>
+            <div class="key special" data-key="6">6</div>
+            <div class="key special" data-key="7">7</div>
+            <div class="key special" data-key="8">8</div>
+            <div class="key special" data-key="9">9</div>
+            <div class="key special" data-key="0">0</div>
+            <div class="key special" data-key="-">-</div>
+            <div class="key special" data-key="=">=</div>
+            <div class="key backspace" data-key="backspace">⌫</div>
+        </div>
+
+        <!-- Row 2: QWERTY -->
+        <div class="keyboard-row">
+            <div class="key special" data-key="tab">Tab</div>
+            <div class="key consonant" data-key="q">Q</div>
+            <div class="key consonant" data-key="w">W</div>
+            <div class="key vowel" data-key="e">E</div>
+            <div class="key consonant" data-key="r">R</div>
+            <div class="key consonant" data-key="t">T</div>
+            <div class="key consonant" data-key="y">Y</div>
+            <div class="key vowel" data-key="u">U</div>
+            <div class="key vowel" data-key="i">I</div>
+            <div class="key vowel" data-key="o">O</div>
+            <div class="key consonant" data-key="p">P</div>
+            <div class="key special" data-key="[">[</div>
+            <div class="key special" data-key="]">]</div>
+            <div class="key special" data-key="\\">\</div>
+        </div>
+
+        <!-- Row 3: ASDFG -->
+        <div class="keyboard-row">
+            <div class="key special" data-key="caps">Caps</div>
+            <div class="key vowel" data-key="a">A</div>
+            <div class="key consonant" data-key="s">S</div>
+            <div class="key consonant" data-key="d">D</div>
+            <div class="key consonant" data-key="f">F</div>
+            <div class="key consonant" data-key="g">G</div>
+            <div class="key consonant" data-key="h">H</div>
+            <div class="key consonant" data-key="j">J</div>
+            <div class="key consonant" data-key="k">K</div>
+            <div class="key consonant" data-key="l">L</div>
+            <div class="key special" data-key=";">;</div>
+            <div class="key special" data-key="'">'</div>
+            <div class="key enter" data-key="enter">↵</div>
+        </div>
+
+        <!-- Row 4: ZXCVB -->
+        <div class="keyboard-row">
+            <div class="key special" data-key="shift">Shift</div>
+            <div class="key consonant" data-key="z">Z</div>
+            <div class="key consonant" data-key="x">X</div>
+            <div class="key consonant" data-key="c">C</div>
+            <div class="key consonant" data-key="v">V</div>
+            <div class="key consonant" data-key="b">B</div>
+            <div class="key consonant" data-key="n">N</div>
+            <div class="key consonant" data-key="m">M</div>
+            <div class="key special" data-key=",">,</div>
+            <div class="key special" data-key=".">.</div>
+            <div class="key special" data-key="/">/</div>
+            <div class="key special" data-key="shift">Shift</div>
+        </div>
+
+        <!-- Row 5: Space and controls -->
+        <div class="keyboard-row">
+            <div class="key special" data-key="ctrl">Ctrl</div>
+            <div class="key special" data-key="win">⊞</div>
+            <div class="key special" data-key="alt">Alt</div>
+            <div class="key space" data-key=" ">Space</div>
+            <div class="key special" data-key="alt">Alt</div>
+            <div class="key special" data-key="win">⊞</div>
+            <div class="key special" data-key="menu">☰</div>
+            <div class="key special" data-key="ctrl">Ctrl</div>
+        </div>
+    </div>
+
+    <script>
+        let typedText = '';
+        let currentKey = null;
+        let keyPressTimeout = null;
+        let isDarkMode = true;
+        let lastTrailTime = 0;
+        let wordHistory = [];
+        let currentWord = '';
+        let currentTypingWord = '';
+        
+        // Word dictionary for predictions (frequency-based)
+        const wordDictionary = [
+            'the', 'be', 'to', 'of', 'and', 'a', 'in', 'that', 'have', 'i',
+            'it', 'for', 'not', 'on', 'with', 'he', 'as', 'you', 'do', 'at',
+            'this', 'but', 'his', 'by', 'from', 'they', 'we', 'say', 'her', 'she',
+            'or', 'an', 'will', 'my', 'one', 'all', 'would', 'there', 'their', 'what',
+            'so', 'up', 'out', 'if', 'about', 'who', 'get', 'which', 'go', 'me',
+            'when', 'make', 'can', 'like', 'time', 'no', 'just', 'him', 'know', 'take',
+            'people', 'into', 'year', 'your', 'good', 'some', 'could', 'them', 'see', 'other',
+            'than', 'then', 'now', 'look', 'only', 'come', 'its', 'over', 'think', 'also',
+            'back', 'after', 'use', 'two', 'how', 'our', 'work', 'first', 'well', 'way',
+            'even', 'new', 'want', 'because', 'any', 'these', 'give', 'day', 'most', 'us',
+            'hello', 'world', 'computer', 'keyboard', 'typing', 'finger', 'hand', 'track',
+            'virtual', 'prediction', 'auto', 'complete', 'suggestion', 'word', 'text',
+            'input', 'output', 'screen', 'display', 'interface', 'user', 'experience',
+            'design', 'modern', 'futuristic', 'technology', 'innovation', 'creative',
+            'amazing', 'awesome', 'fantastic', 'excellent', 'perfect', 'beautiful',
+            'wonderful', 'incredible', 'brilliant', 'outstanding', 'remarkable'
+        ];
+
+        function toggleTheme() {
+            isDarkMode = !isDarkMode;
+            const body = document.body;
+            const themeToggle = document.getElementById('theme-toggle');
+            
+            if (isDarkMode) {
+                body.classList.remove('light-mode');
+                themeToggle.textContent = '🌙 Dark Mode';
+            } else {
+                body.classList.add('light-mode');
+                themeToggle.textContent = '☀️ Light Mode';
+            }
+        }
+
+        function createCursorTrail(x, y) {
+            const now = Date.now();
+            if (now - lastTrailTime < 50) return; // Limit trail frequency
+            
+            const trail = document.createElement('div');
+            trail.className = 'cursor-trail';
+            trail.style.left = x + 'px';
+            trail.style.top = y + 'px';
+            document.body.appendChild(trail);
+            
+            // Remove trail element after animation
+            setTimeout(() => {
+                if (trail.parentNode) {
+                    trail.parentNode.removeChild(trail);
+                }
+            }, 1000);
+            
+            lastTrailTime = now;
+        }
+
+        // Mouse tracking
+        document.addEventListener('mousemove', (e) => {
+            const cursor = document.getElementById('mouse-cursor');
+            cursor.style.left = e.clientX + 'px';
+            cursor.style.top = e.clientY + 'px';
+            cursor.style.display = 'block';
+            
+            // Create cursor trail
+            createCursorTrail(e.clientX, e.clientY);
+            
+            checkKeyInteraction(e.clientX, e.clientY);
+        });
+
+        document.addEventListener('mouseleave', () => {
+            document.getElementById('mouse-cursor').style.display = 'none';
+            clearKeyHighlight();
+        });
+
+        // Key interaction
+        function checkKeyInteraction(x, y) {
+            const keys = document.querySelectorAll('.key');
+            let keyFound = false;
+
+            keys.forEach(key => {
+                const rect = key.getBoundingClientRect();
+                
+                if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
+                    if (currentKey !== key) {
+                        clearKeyHighlight();
+                        currentKey = key;
+                        key.classList.add('highlighted');
+                        
+                        // Start key press timer
+                        keyPressTimeout = setTimeout(() => {
+                            pressKey(key);
+                        }, 1000);
+                    }
+                    keyFound = true;
+                }
+            });
+
+            if (!keyFound && currentKey) {
+                clearKeyHighlight();
+            }
+        }
+
+        function clearKeyHighlight() {
+            if (currentKey) {
+                currentKey.classList.remove('highlighted');
+                currentKey = null;
+            }
+            if (keyPressTimeout) {
+                clearTimeout(keyPressTimeout);
+                keyPressTimeout = null;
+            }
+        }
+
+        function pressKey(key) {
+            const keyValue = key.getAttribute('data-key');
+            
+            // Add pressed animation
+            key.classList.add('pressed');
+            setTimeout(() => key.classList.remove('pressed'), 150);
+
+            // Handle special keys
+            switch (keyValue) {
+                case 'backspace':
+                    typedText = typedText.slice(0, -1);
+                    break;
+                case 'enter':
+                    processCurrentWord(); // Save current word to history
+                    typedText += '\n';
+                    break;
+                case 'space':
+                    processCurrentWord(); // Save current word to history
+                    typedText += ' ';
+                    break;
+                case 'tab':
+                    typedText += '\t';
+                    break;
+                case 'shift':
+                case 'caps':
+                case 'ctrl':
+                case 'alt':
+                case 'win':
+                case 'menu':
+                    // Handle modifier keys (placeholder)
+                    break;
+                default:
+                    typedText += keyValue;
+            }
+
+            updateTypedText();
+            playKeySound();
+        }
+
+        function updateTypedText() {
+            const textElement = document.getElementById('typed-text');
+            textElement.textContent = typedText || 'Start typing with your mouse...';
+            updatePredictions();
+        }
+
+        function addWordToHistory(word) {
+            if (word.trim() && !wordHistory.includes(word.trim())) {
+                wordHistory.unshift(word.trim());
+                if (wordHistory.length > 20) {
+                    wordHistory.pop(); // Keep only last 20 words
+                }
+                updateWordHistoryDisplay();
+                highlightNewWord(word.trim());
+            }
+        }
+
+        function updateWordHistoryDisplay() {
+            const wordList = document.getElementById('word-list');
+            wordList.innerHTML = '';
+            
+            wordHistory.forEach(word => {
+                const wordItem = document.createElement('div');
+                wordItem.className = 'word-item';
+                wordItem.textContent = word;
+                wordItem.onclick = () => insertWord(word);
+                wordList.appendChild(wordItem);
+            });
+        }
+
+        function highlightNewWord(word) {
+            const wordItems = document.querySelectorAll('.word-item');
+            wordItems.forEach(item => {
+                if (item.textContent === word) {
+                    item.classList.add('new-word');
+                    setTimeout(() => item.classList.remove('new-word'), 1000);
+                }
+            });
+        }
+
+        function insertWord(word) {
+            typedText += word + ' ';
+            updateTypedText();
+            playKeySound();
+        }
+
+        function clearWordHistory() {
+            wordHistory = [];
+            updateWordHistoryDisplay();
+        }
+
+        function processCurrentWord() {
+            const words = typedText.trim().split(/\s+/);
+            if (words.length > 0) {
+                const lastWord = words[words.length - 1];
+                if (lastWord && lastWord.length > 0) {
+                    addWordToHistory(lastWord);
+                }
+            }
+        }
+
+        function getCurrentTypingWord() {
+            const words = typedText.trim().split(/\s+/);
+            return words.length > 0 ? words[words.length - 1] : '';
+        }
+
+        function findPredictions(partialWord) {
+            if (!partialWord || partialWord.length === 0) {
+                return [];
+            }
+            
+            const predictions = wordDictionary.filter(word => 
+                word.toLowerCase().startsWith(partialWord.toLowerCase())
+            );
+            
+            // Sort by length and frequency (shorter words first, then alphabetical)
+            return predictions.sort((a, b) => {
+                if (a.length !== b.length) {
+                    return a.length - b.length;
+                }
+                return a.localeCompare(b);
+            }).slice(0, 3);
+        }
+
+        function updatePredictions() {
+            const currentWord = getCurrentTypingWord();
+            const predictions = findPredictions(currentWord);
+            
+            const suggestionElements = document.querySelectorAll('.prediction-suggestion');
+            
+            suggestionElements.forEach((element, index) => {
+                if (index < predictions.length) {
+                    element.textContent = predictions[index];
+                    element.style.display = 'block';
+                    element.classList.add('highlighted');
+                } else {
+                    element.textContent = '';
+                    element.style.display = 'none';
+                    element.classList.remove('highlighted');
+                }
+            });
+        }
+
+        function selectPrediction(element) {
+            const selectedWord = element.textContent;
+            if (selectedWord) {
+                // Remove the current partial word and add the complete word
+                const words = typedText.trim().split(/\s+/);
+                if (words.length > 0) {
+                    words[words.length - 1] = selectedWord;
+                    typedText = words.join(' ') + ' ';
+                } else {
+                    typedText = selectedWord + ' ';
+                }
+                
+                updateTypedText();
+                updatePredictions();
+                playKeySound();
+            }
+        }
+
+        function playKeySound() {
+            // Create a simple beep sound
+            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            oscillator.frequency.setValueAtTime(800, audioContext.currentTime);
+            oscillator.type = 'sine';
+            
+            gainNode.gain.setValueAtTime(0.1, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+            
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.1);
+        }
+
+        // Click to press keys instantly
+        document.addEventListener('click', (e) => {
+            const key = e.target.closest('.key');
+            if (key) {
+                pressKey(key);
+            }
+        });
+
+        // Initialize
+        updateTypedText();
+    </script>
+</body>
+</html> 

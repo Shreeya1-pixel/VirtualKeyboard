@@ -1,0 +1,52 @@
+"""
+Configuration settings for FingerTrack Keyboard
+"""
+
+# Webcam settings
+WEBCAM_WIDTH = 1280
+WEBCAM_HEIGHT = 720
+WEBCAM_FPS = 30
+
+# Hand tracking settings
+HAND_TRACKING_CONFIDENCE = 0.7
+HAND_DETECTION_CONFIDENCE = 0.5
+MAX_NUM_HANDS = 1
+
+# Key press detection settings
+KEY_PRESS_DELAY = 0.3  # seconds
+HOVER_THRESHOLD = 0.1  # seconds
+FINGER_TIP_LANDMARK = 8  # Index finger tip
+
+# Keyboard layout settings
+KEYBOARD_WIDTH = 1000
+KEYBOARD_HEIGHT = 400
+KEYBOARD_X_OFFSET = 140
+KEYBOARD_Y_OFFSET = 400
+KEY_SIZE = 50
+KEY_SPACING = 10
+
+# UI settings
+FONT_SCALE = 1.0
+FONT_THICKNESS = 2
+TEXT_COLOR = (255, 255, 255)
+BACKGROUND_COLOR = (0, 0, 0)
+KEY_COLOR = (50, 50, 50)
+HOVER_COLOR = (100, 100, 200)
+PRESS_COLOR = (200, 100, 100)
+SPECIAL_KEY_COLOR = (80, 80, 80)
+
+# Gesture settings
+GESTURE_CONFIDENCE = 0.8
+FIST_THRESHOLD = 0.7
+TWO_FINGER_THRESHOLD = 0.6
+
+# Text display settings
+TEXT_AREA_HEIGHT = 100
+TEXT_AREA_Y_OFFSET = 50
+MAX_TEXT_LENGTH = 100
+
+# Debug settings
+SHOW_HAND_LANDMARKS = True
+SHOW_FINGER_TIP = True
+SHOW_KEY_BOUNDARIES = False
+SHOW_FPS = True 
